@@ -2,16 +2,21 @@
 #include "pretokenizer.hpp"
 #include <algorithm>
 #include <cstddef>
+#include <fstream>
+#include <iostream>
 #include <stdexcept>
+#include <string>
 #include <vector>
 
-
-//Pour utiliser : Creer un objet BPETokenizer en donnant le texte d'entrainement en parametre
-//Puis fonction encode/decode : fonctionnement "transparent"
-//Ajout futur d'un moyen de le sauvegarder en json ou autre
+// Pour utiliser : Creer un objet BPETokenizer en donnant le texte
+// d'entrainement en parametre Puis fonction encode/decode : fonctionnement
+// "transparent".
+// Enregistrer un Tokenizer avec save, et le charger avec load_tok
 
 using Counts = std::map<std::pair<int, int>, int>;
 
+// Renvoie le ratio nombre de caracteres / nombre de tokens
+// Plus ce ratio est élevé, meilleure est la compression
 double get_compression_ratio(const std::vector<int> &tokens,
                              const std::string &text) {
   if (tokens.size() == 0) {
@@ -42,7 +47,7 @@ Counts count_adj_pair(const std::vector<std::vector<int>> &indices) {
   return count_pairs;
 }
 
-// modifie l'array indice en remplacant la paire "pair" par le nouvel indice, et
+// Modifie l'array indice en remplacant la paire "pair" par le nouvel indice, et
 // actualise le dictionnaire counts
 void merge_count(std::vector<std::vector<int>> &indices,
                  std::pair<int, int> pair, int new_ind, Counts &count_pairs) {
@@ -74,7 +79,8 @@ void merge_count(std::vector<std::vector<int>> &indices,
   }
 }
 
-// Idem mais sans le dictionnaire
+// Merge la pair donnée en paramêtre dans le tableau. Elle la remplace par le nouvel indice.
+// La taille du tableau est modifiée si la pair y est présente.
 void merge(std::vector<std::vector<int>> &indices, std::pair<int, int> pair,
            int new_ind) {
 
@@ -96,6 +102,7 @@ void merge(std::vector<std::vector<int>> &indices, std::pair<int, int> pair,
   }
 }
 
+// Transforme un tableau de chunk de texte en tableau de chunk d'entiers
 std::vector<std::vector<int>> chunk_to_byte(const std::string &text) {
   std::vector<std::vector<int>> indices;
   std::vector<std::string> chunks = pretokenize(text);
@@ -126,19 +133,58 @@ BPETokenizerParams train_bpe(const std::string &text, int num_merges) {
   for (int i = 0; i < 256; i++) {
     vocab.emplace(i, std::string(1, static_cast<char>(i)));
   }
-
+  bool merge_possible = true;
   Counts count_pairs = count_adj_pair(indices);
-  for (int i = 0; i < num_merges;
-       i++) { // On gere pas le cas ou on ne peut plus merge car flemme suffit
-              // de prendre un corpus assez grand par rapport au nombre de
-              // merges demandés.
-    std::pair<int, int> m_pair =
-        (std::max_element(count_pairs.begin(), count_pairs.end(),
-                          [](auto &a, auto &b) { return a.second < b.second; }))
-            ->first;
-    merge_count(indices, m_pair, i + 256, count_pairs);
-    merges[{m_pair}] = i + 256;
-    vocab[i + 256] = vocab[m_pair.first] + vocab[m_pair.second];
+  for (int i = 0; i < num_merges && merge_possible; i++) {
+    std::cout << "Training : merge " << i << '/' << num_merges << '\n';
+    auto max_dic =
+        std::max_element(count_pairs.begin(), count_pairs.end(),
+                         [](auto &a, auto &b) { return a.second < b.second; });
+    if (max_dic->second <= 0) {
+      merge_possible = false;
+    } else {
+      std::pair<int, int> m_pair = max_dic->first;
+      merge_count(indices, m_pair, i + 256, count_pairs);
+      merges[{m_pair}] = i + 256;
+      vocab[i + 256] = vocab[m_pair.first] + vocab[m_pair.second];
+    }
+  }
+  return {vocab, merges};
+}
+
+// Charge un tokenizer enregistré dans un fichier .txt (voir la fonction save)
+BPETokenizerParams load_tok(const std::string &path) {
+  std::fstream file(path, std::ios::in);
+
+  if (!file.is_open()) {
+    throw std::runtime_error("Error : Unable to open save file while loading");
+  }
+  int n;
+  std::string input;
+  if (file >> input) {
+    n = std::stoi(input);
+  } else {
+    throw std::runtime_error("Error : File format uncorrect");
+  }
+
+  std::map<std::pair<int, int>, int> merges;
+
+  std::unordered_map<int, std::string> vocab;
+  vocab.reserve(256 + n);
+  for (int i = 0; i < 256; i++) {
+    vocab.emplace(i, std::string(1, static_cast<char>(i)));
+  }
+  std::string s_m1;
+  std::string s_m2;
+  int i_m1;
+  int i_m2;
+  for (int i = 0; i < n; i++) {
+    if (file >> s_m1 && file >> s_m2) {
+      i_m1 = std::stoi(s_m1);
+      i_m2 = std::stoi(s_m2);
+      merges[{i_m1, i_m2}] = 256 + i;
+      vocab[i - 256] = vocab[i_m1 - 256] + vocab[i_m2 - 256];
+    }
   }
   return {vocab, merges};
 }
@@ -191,4 +237,28 @@ std::string BPETokenizer::decode(const std::vector<int> &tokens) const {
     text += params.vocab.at(i);
   }
   return text;
+}
+
+BPETokenizerParams BPETokenizer::get_params() const { return params; }
+
+// Enregistre les parametres d'un tokenizer sous la forme d'un fichier .txt
+// Ne conserve que les merges (le vocab peut être reconstruit)
+void BPETokenizer::save(const std::string &path) const {
+  std::fstream file(path, std::ios::out);
+  if (!file.is_open()) {
+    throw std::runtime_error("Error : Unable to open file while saving");
+    return;
+  }
+  size_t n = params.merges.size();
+  std::vector<std::pair<int, int>> tab(n);
+  for (const auto &[pair, id] : params.merges) {
+    tab[id - 256] = pair;
+  }
+  file << n << '\n';
+  for (const auto &pair : tab) {
+    file << pair.first << ' ' << pair.second << '\n';
+  }
+  file.close();
+  std::cout << "Tokenizer successfully saved\n";
+  return;
 }
