@@ -136,6 +136,7 @@ BPETokenizerParams train_bpe(const std::string &text, int num_merges) {
   bool merge_possible = true;
   Counts count_pairs = count_adj_pair(indices);
   for (int i = 0; i < num_merges && merge_possible; i++) {
+    std::cout << "Training : merge " << i << '/' << num_merges << '\n';
     auto max_dic =
         std::max_element(count_pairs.begin(), count_pairs.end(),
                          [](auto &a, auto &b) { return a.second < b.second; });
