@@ -9,7 +9,8 @@
 #include <vector>
 
 // Pour utiliser : Creer un objet BPETokenizer en donnant le texte
-// d'entrainement en parametre Puis fonction encode/decode : fonctionnement
+// d'entrainement, ainsi que la taille du vocabulaire souhaité
+// en parametre, puis fonction encode/decode : fonctionnement
 // "transparent".
 // Enregistrer un Tokenizer avec save, et le charger avec load_tok
 
