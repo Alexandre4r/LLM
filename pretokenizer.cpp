@@ -24,9 +24,13 @@ std::vector<std::string> pretokenize(const std::string &text) {
       pcre2_match_data_create_from_pattern(re, nullptr);
 
   PCRE2_SIZE offset = 0;
+  uint32_t options = 0;
   while (offset < text.size()) {
+    if(offset != 0){
+      options = PCRE2_NO_UTF_CHECK; //apparement peut ameliorer les perf pour des gros corpus
+    }
     int rc = pcre2_match(re, reinterpret_cast<PCRE2_SPTR>(text.c_str()),
-                         text.size(), offset, 0, match_data, nullptr);
+                         text.size(), offset, options, match_data, nullptr);
 
     if (rc <= 0) {
       chunks.push_back(text.substr(offset, text.size() - offset));

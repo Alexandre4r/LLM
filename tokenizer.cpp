@@ -9,8 +9,7 @@
 #include <vector>
 
 // Pour utiliser : Creer un objet BPETokenizer en donnant le texte
-// d'entrainement, ainsi que la taille du vocabulaire souhaité
-// en parametre, puis fonction encode/decode : fonctionnement
+// d'entrainement en parametre Puis fonction encode/decode : fonctionnement
 // "transparent".
 // Enregistrer un Tokenizer avec save, et le charger avec load_tok
 
@@ -140,7 +139,7 @@ BPETokenizerParams train_bpe(const std::string &text, int num_merges) {
     auto max_dic =
         std::max_element(count_pairs.begin(), count_pairs.end(),
                          [](auto &a, auto &b) { return a.second < b.second; });
-    if (max_dic->second <= 0) {
+    if (max_dic == count_pairs.end() || max_dic->second <= 0) {
       merge_possible = false;
     } else {
       std::pair<int, int> m_pair = max_dic->first;
@@ -183,7 +182,7 @@ BPETokenizerParams load_tok(const std::string &path) {
       i_m1 = std::stoi(s_m1);
       i_m2 = std::stoi(s_m2);
       merges[{i_m1, i_m2}] = 256 + i;
-      vocab[i - 256] = vocab[i_m1 - 256] + vocab[i_m2 - 256];
+      vocab[i + 256] = vocab[i_m1 + 256] + vocab[i_m2 + 256];
     }
   }
   return {vocab, merges};
@@ -191,7 +190,6 @@ BPETokenizerParams load_tok(const std::string &path) {
 
 std::vector<int> BPETokenizer::encode(const std::string &text) const {
 
-  std::vector<std::string> chunks = pretokenize(text);
   std::vector<int> tokens;
 
   std::vector<std::vector<int>> chunk_tokens = chunk_to_byte(text);
