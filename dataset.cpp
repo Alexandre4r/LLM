@@ -1,5 +1,4 @@
 #include "dataset.hpp"
-#include <c10/core/ScalarType.h>
 #include <cstdint>
 #include <fstream>
 #include <utility>
