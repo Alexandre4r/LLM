@@ -1,6 +1,6 @@
 #define PCRE2_CODE_UNIT_WIDTH 8
 
-#include "pretokenizer.hpp"
+#include "../include/pretokenizer.hpp"
 #include <cstring>
 #include <fstream>
 #include <pcre2.h>

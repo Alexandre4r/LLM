@@ -1,5 +1,5 @@
-#include "tokenizer.hpp"
-#include "pretokenizer.hpp"
+#include "../include/tokenizer.hpp"
+#include "../include/pretokenizer.hpp"
 #include <algorithm>
 #include <cstddef>
 #include <fstream>
