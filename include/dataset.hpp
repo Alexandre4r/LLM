@@ -1,10 +1,12 @@
+#pragma once
+
 #include "tokenizer.hpp"
 #include <string>
 #include <torch/torch.h>
 #include <vector>
 
 
-std::string load_file(std::string &file_name);
+std::string load_file(const std::string &file_name);
 
 std::pair<std::vector<int>, std::vector<int>>
 create_train_val(const std::vector<int> &tokens, float percent);

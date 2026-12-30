@@ -145,7 +145,7 @@ BPETokenizerParams train_bpe(const std::string &text, int num_merges) {
       std::pair<int, int> m_pair = max_dic->first;
       merge_count(indices, m_pair, i + 256, count_pairs);
       merges[{m_pair}] = i + 256;
-      vocab[i + 256] = vocab[m_pair.first] + vocab[m_pair.second];
+      vocab[i + 256] = vocab.at(m_pair.first) + vocab.at(m_pair.second);
     }
   }
   return {vocab, merges};
@@ -182,7 +182,7 @@ BPETokenizerParams load_tok(const std::string &path) {
       i_m1 = std::stoi(s_m1);
       i_m2 = std::stoi(s_m2);
       merges[{i_m1, i_m2}] = 256 + i;
-      vocab[i + 256] = vocab[i_m1 + 256] + vocab[i_m2 + 256];
+      vocab[i + 256] = vocab[i_m1] + vocab[i_m2];
     }
   }
   return {vocab, merges};
